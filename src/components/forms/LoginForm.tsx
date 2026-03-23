@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
-import { Activity, Info } from 'lucide-react';
+import { Activity, ShieldCheck } from 'lucide-react';
 import {
   Form,
   FormControl,
@@ -19,7 +19,7 @@ import {
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
-  password: z.string().min(1, { message: 'Password is required' }),
+  password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -44,19 +44,13 @@ const LoginForm = () => {
         const from = (location.state as { from?: string })?.from || '/dashboard';
         navigate(from);
       } else {
-        toast.error('Invalid email or password');
+        toast.error('Invalid email or password. Please check your credentials.');
       }
     } catch {
       toast.error('An error occurred. Please try again.');
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const quickLogin = (email: string) => {
-    form.setValue('email', email);
-    form.setValue('password', 'demo');
-    form.handleSubmit(onSubmit)();
   };
 
   return (
@@ -80,7 +74,7 @@ const LoginForm = () => {
               <FormItem>
                 <FormLabel>Email</FormLabel>
                 <FormControl>
-                  <Input placeholder="athlete@example.com" {...field} />
+                  <Input placeholder="athlete@example.com" type="email" autoComplete="email" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -93,48 +87,27 @@ const LoginForm = () => {
               <FormItem>
                 <FormLabel>Password</FormLabel>
                 <FormControl>
-                  <Input type="password" placeholder="Enter any password" {...field} />
+                  <Input type="password" placeholder="Your password" autoComplete="current-password" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
           <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? 'Signing in...' : 'Sign In'}
+            {isLoading ? 'Signing in…' : 'Sign In'}
           </Button>
         </form>
       </Form>
 
-      <div className="space-y-3">
-        <div className="relative">
-          <div className="absolute inset-0 flex items-center"><span className="w-full border-t" /></div>
-          <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-background px-2 text-muted-foreground">Quick Demo Login</span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2">
-          <Button variant="outline" size="sm" onClick={() => quickLogin('john@example.com')} className="text-xs">
-            Athlete
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => quickLogin('sarah@example.com')} className="text-xs">
-            Coach
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => quickLogin('admin@example.com')} className="text-xs">
-            Admin
-          </Button>
-        </div>
-
-        <div className="flex items-start gap-2 p-3 bg-primary/5 border border-primary/10 rounded-lg text-xs text-muted-foreground">
-          <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-          <span>Click any role above to instantly log in as a demo user, or enter any email/password.</span>
-        </div>
+      <div className="flex items-start gap-2 p-3 bg-primary/5 border border-primary/10 rounded-lg text-xs text-muted-foreground">
+        <ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+        <span>Your data is stored securely. Each athlete's records are private and only accessible to them.</span>
       </div>
 
       <p className="text-center text-sm text-muted-foreground">
         Don't have an account?{' '}
         <Link to="/signup" className="text-primary font-medium hover:underline">
-          Sign up
+          Create one free
         </Link>
       </p>
     </div>

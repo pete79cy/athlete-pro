@@ -3,22 +3,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AccountTab from './AccountTab';
 import SecurityTab from './SecurityTab';
 import PreferencesTab from './PreferencesTab';
-
-interface ProfileData {
-  name: string;
-  age: number;
-  gender: 'male' | 'female' | 'other';
-  sport: string;
-}
+import { ProfileData } from '@/hooks/useProfile';
 
 interface ProfileTabsProps {
   profileData: ProfileData;
   setProfileData: (data: ProfileData) => void;
   userEmail: string | undefined;
   userRole: string | undefined;
+  onSave?: (data: ProfileData) => Promise<boolean>;
 }
 
-const ProfileTabs = ({ profileData, setProfileData, userEmail, userRole }: ProfileTabsProps) => {
+const ProfileTabs = ({ profileData, setProfileData, userEmail, userRole, onSave }: ProfileTabsProps) => {
   return (
     <Card>
       <CardHeader>
@@ -38,6 +33,7 @@ const ProfileTabs = ({ profileData, setProfileData, userEmail, userRole }: Profi
               setProfileData={setProfileData}
               userEmail={userEmail}
               userRole={userRole}
+              onSave={onSave}
             />
           </TabsContent>
 

@@ -1,12 +1,12 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, UserRole } from '@/types';
-import { mockUsers } from '@/data/mockData';
+import { supabase } from '@/integrations/supabase/client';
 
 interface AuthContextType {
   user: User | null;
   login: (email: string, password: string) => Promise<boolean>;
   signup: (email: string, password: string, name: string, role: UserRole) => Promise<boolean>;
-  logout: () => void;
+  logout: () => Promise<void>;
   isAuthenticated: boolean;
   isAuthorized: (roles: UserRole[]) => boolean;
   isLoading: boolean;
@@ -16,7 +16,7 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   login: async () => false,
   signup: async () => false,
-  logout: () => {},
+  logout: async () => {},
   isAuthenticated: false,
   isAuthorized: () => false,
   isLoading: true,
@@ -24,61 +24,92 @@ const AuthContext = createContext<AuthContextType>({
 
 export const useAuth = () => useContext(AuthContext);
 
-const loadSavedUser = (): User | null => {
-  try {
-    const saved = localStorage.getItem('authUser');
-    return saved ? JSON.parse(saved) : null;
-  } catch {
-    localStorage.removeItem('authUser');
-    return null;
-  }
-};
+// Map Supabase profile row → our User type
+const mapProfile = (
+  supabaseUser: { id: string; email?: string },
+  profile: { name: string; role: 'athlete' | 'coach' | 'admin' } | null
+): User => ({
+  id: supabaseUser.id,
+  name: profile?.name ?? supabaseUser.email?.split('@')[0] ?? 'User',
+  email: supabaseUser.email ?? '',
+  role: profile?.role ?? 'athlete',
+});
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(loadSavedUser);
-  const [isLoading] = useState<boolean>(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const login = async (email: string, _password: string): Promise<boolean> => {
-    const matchedUser = mockUsers.find(u => u.email.toLowerCase() === email.toLowerCase());
-    if (matchedUser) {
-      setUser(matchedUser);
-      localStorage.setItem('authUser', JSON.stringify(matchedUser));
-      return true;
+  // Fetch profile from DB and set user state
+  const fetchAndSetUser = async (supabaseUser: { id: string; email?: string } | null) => {
+    if (!supabaseUser) {
+      setUser(null);
+      return;
     }
-    // Allow any email/password combo — create a new athlete user
-    const newUser: User = {
-      id: crypto.randomUUID(),
-      name: email.split('@')[0],
-      email,
-      role: 'athlete',
-    };
-    setUser(newUser);
-    localStorage.setItem('authUser', JSON.stringify(newUser));
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('name, role')
+      .eq('id', supabaseUser.id)
+      .single();
+
+    setUser(mapProfile(supabaseUser, profile));
+  };
+
+  useEffect(() => {
+    // 1. Get existing session on mount
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      fetchAndSetUser(session?.user ?? null).finally(() => setIsLoading(false));
+    });
+
+    // 2. Listen to all future auth changes (login, logout, token refresh)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      fetchAndSetUser(session?.user ?? null);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const login = async (email: string, password: string): Promise<boolean> => {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error || !data.user) return false;
+    await fetchAndSetUser(data.user);
     return true;
   };
 
-  const signup = async (email: string, _password: string, name: string, role: UserRole): Promise<boolean> => {
-    const newUser: User = {
-      id: crypto.randomUUID(),
+  const signup = async (
+    email: string,
+    password: string,
+    name: string,
+    role: UserRole
+  ): Promise<boolean> => {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { name, role },          // passed to the trigger → profiles table
+        emailRedirectTo: undefined,    // disable email confirmation for demo
+      },
+    });
+    if (error || !data.user) return false;
+
+    // Upsert profile in case the trigger hasn't run yet
+    await supabase.from('profiles').upsert({
+      id: data.user.id,
       name,
-      email,
       role,
-    };
-    setUser(newUser);
-    localStorage.setItem('authUser', JSON.stringify(newUser));
+    });
+
+    await fetchAndSetUser(data.user);
     return true;
   };
 
-  const logout = () => {
+  const logout = async () => {
+    await supabase.auth.signOut();
     setUser(null);
-    localStorage.removeItem('authUser');
   };
 
   const isAuthenticated = !!user;
-
-  const isAuthorized = (roles: UserRole[]) => {
-    return isAuthenticated && user ? roles.includes(user.role) : false;
-  };
+  const isAuthorized = (roles: UserRole[]) =>
+    isAuthenticated && user ? roles.includes(user.role) : false;
 
   return (
     <AuthContext.Provider value={{
@@ -88,9 +119,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       logout,
       isAuthenticated,
       isAuthorized,
-      isLoading
+      isLoading,
     }}>
-      {!isLoading && children}
+      {isLoading ? <LoadingScreen /> : children}
     </AuthContext.Provider>
   );
 };
+
+const LoadingScreen = () => (
+  <div className="min-h-screen flex items-center justify-center bg-background">
+    <div className="flex flex-col items-center gap-3">
+      <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      <p className="text-sm text-muted-foreground">Loading…</p>
+    </div>
+  </div>
+);

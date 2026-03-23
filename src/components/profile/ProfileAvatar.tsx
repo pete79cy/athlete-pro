@@ -4,35 +4,38 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { useState } from 'react';
-import { Pencil } from 'lucide-react';
-
-interface ProfileData {
-  name: string;
-  age: number;
-  gender: 'male' | 'female' | 'other';
-  sport: string;
-}
+import { Pencil, Loader2 } from 'lucide-react';
+import { ProfileData } from '@/hooks/useProfile';
 
 interface ProfileAvatarProps {
   profileData: ProfileData;
   setProfileData: (data: ProfileData) => void;
   userEmail: string | undefined;
   userRole: string | undefined;
+  onSave?: (data: ProfileData) => Promise<boolean>;
 }
 
-const ProfileAvatar = ({ profileData, userEmail, userRole, setProfileData }: ProfileAvatarProps) => {
+const ProfileAvatar = ({ profileData, userEmail, userRole, setProfileData, onSave }: ProfileAvatarProps) => {
   const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const handleSave = () => {
-    toast.success("Profile updated!");
-    setIsEditing(false);
+  const handleSave = async () => {
+    setIsSaving(true);
+    const ok = onSave ? await onSave(profileData) : true;
+    setIsSaving(false);
+    if (ok) {
+      toast.success('Profile updated!');
+      setIsEditing(false);
+    } else {
+      toast.error('Failed to save. Please try again.');
+    }
   };
 
   return (
     <div className="flex flex-col items-center text-center">
       <Avatar className="h-24 w-24">
         <AvatarFallback className="bg-primary/10 text-primary text-3xl font-bold">
-          {profileData.name.charAt(0)}
+          {profileData.name.charAt(0) || '?'}
         </AvatarFallback>
       </Avatar>
 
@@ -72,7 +75,7 @@ const ProfileAvatar = ({ profileData, userEmail, userRole, setProfileData }: Pro
             <select
               className="font-bold text-center w-full bg-transparent text-lg"
               value={profileData.gender}
-              onChange={(e) => setProfileData({ ...profileData, gender: e.target.value as 'male' | 'female' | 'other' })}
+              onChange={(e) => setProfileData({ ...profileData, gender: e.target.value as ProfileData['gender'] })}
             >
               <option value="male">Male</option>
               <option value="female">Female</option>
@@ -86,8 +89,13 @@ const ProfileAvatar = ({ profileData, userEmail, userRole, setProfileData }: Pro
 
       {isEditing ? (
         <div className="flex gap-2 mt-5 w-full">
-          <Button variant="outline" className="flex-1" size="sm" onClick={() => setIsEditing(false)}>Cancel</Button>
-          <Button className="flex-1" size="sm" onClick={handleSave}>Save</Button>
+          <Button variant="outline" className="flex-1" size="sm" onClick={() => setIsEditing(false)} disabled={isSaving}>
+            Cancel
+          </Button>
+          <Button className="flex-1 gap-2" size="sm" onClick={handleSave} disabled={isSaving}>
+            {isSaving && <Loader2 className="h-3 w-3 animate-spin" />}
+            Save
+          </Button>
         </div>
       ) : (
         <Button variant="outline" className="mt-5 w-full gap-2" size="sm" onClick={() => setIsEditing(true)}>
