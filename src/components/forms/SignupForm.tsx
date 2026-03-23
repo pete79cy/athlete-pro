@@ -30,7 +30,7 @@ const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
   confirmPassword: z.string(),
-  role: z.enum(['athlete', 'coach']),
+  role: z.enum(['athlete', 'coach', 'parent']),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match",
   path: ['confirmPassword'],
@@ -157,6 +157,7 @@ const SignupForm = () => {
                   <SelectContent>
                     <SelectItem value="athlete">Athlete / Swimmer</SelectItem>
                     <SelectItem value="coach">Coach</SelectItem>
+                    <SelectItem value="parent">Parent / Guardian</SelectItem>
                   </SelectContent>
                 </Select>
                 <FormMessage />

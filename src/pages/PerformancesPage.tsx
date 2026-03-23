@@ -20,6 +20,8 @@ const PerformancesPage = () => {
   const [selectedAthlete, setSelectedAthlete] = useState<string>('_all');
 
   const isCoachOrAdmin = user?.role === 'coach' || user?.role === 'admin';
+  const isParent = user?.role === 'parent';
+  // Parents see all their children's performances (already filtered by context/RLS)
   const currentAthleteId = isCoachOrAdmin
     ? (selectedAthlete === '_all' ? '' : selectedAthlete)
     : mockAthletes[0].id;
@@ -34,11 +36,12 @@ const PerformancesPage = () => {
 
     if (isCoachOrAdmin && selectedAthlete !== '_all') {
       result = result.filter(p => p.athleteId === selectedAthlete);
-    } else if (!isCoachOrAdmin) {
+    } else if (!isCoachOrAdmin && !isParent) {
       result = result.filter(p =>
         p.athleteId === currentAthleteId || p.athleteId === 'current-user'
       );
     }
+    // For parents, the context already contains only their children's performances
 
     if (eventFilter !== 'all') {
       result = result.filter(p => p.event === eventFilter);
@@ -74,29 +77,34 @@ const PerformancesPage = () => {
       <header className="mb-8 flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold mb-1">Performances</h1>
-          <p className="text-muted-foreground text-sm">Track and review athletic performances</p>
+          <p className="text-muted-foreground text-sm">
+            {isParent ? 'Your child\'s performance history (read-only)' : 'Track and review athletic performances'}
+          </p>
         </div>
 
-        <Dialog open={isPerformanceDialogOpen} onOpenChange={setIsPerformanceDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="gap-2">
-              <Plus className="h-4 w-4" />
-              Record Performance
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[500px]">
-            <DialogHeader>
-              <DialogTitle>Record New Performance</DialogTitle>
-            </DialogHeader>
-            <PerformanceForm
-              onSuccess={() => {
-                setIsPerformanceDialogOpen(false);
-                toast.success("Performance recorded!");
-              }}
-              athlete={selectedAthleteObj}
-            />
-          </DialogContent>
-        </Dialog>
+        {/* Parents cannot record performances */}
+        {!isParent && (
+          <Dialog open={isPerformanceDialogOpen} onOpenChange={setIsPerformanceDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="gap-2">
+                <Plus className="h-4 w-4" />
+                Record Performance
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[500px]">
+              <DialogHeader>
+                <DialogTitle>Record New Performance</DialogTitle>
+              </DialogHeader>
+              <PerformanceForm
+                onSuccess={() => {
+                  setIsPerformanceDialogOpen(false);
+                  toast.success("Performance recorded!");
+                }}
+                athlete={selectedAthleteObj}
+              />
+            </DialogContent>
+          </Dialog>
+        )}
       </header>
 
       <div className="mb-6 flex flex-col md:flex-row gap-3">
@@ -151,27 +159,33 @@ const PerformancesPage = () => {
         <div className="text-center py-16 border-2 border-dashed rounded-xl">
           <Timer className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
           <p className="text-muted-foreground mb-1">No performances found</p>
-          <p className="text-xs text-muted-foreground mb-4">Try adjusting your filters or record a new performance</p>
-          <Dialog open={isPerformanceDialogOpen} onOpenChange={setIsPerformanceDialogOpen}>
-            <DialogTrigger asChild>
-              <Button variant="outline" className="gap-2">
-                <Plus className="h-4 w-4" />
-                Record Performance
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[500px]">
-              <DialogHeader>
-                <DialogTitle>Record New Performance</DialogTitle>
-              </DialogHeader>
-              <PerformanceForm
-                onSuccess={() => {
-                  setIsPerformanceDialogOpen(false);
-                  toast.success("Performance recorded!");
-                }}
-                athlete={selectedAthleteObj}
-              />
-            </DialogContent>
-          </Dialog>
+          <p className="text-xs text-muted-foreground mb-4">
+            {isParent
+              ? 'No performances have been recorded yet.'
+              : 'Try adjusting your filters or record a new performance'}
+          </p>
+          {!isParent && (
+            <Dialog open={isPerformanceDialogOpen} onOpenChange={setIsPerformanceDialogOpen}>
+              <DialogTrigger asChild>
+                <Button variant="outline" className="gap-2">
+                  <Plus className="h-4 w-4" />
+                  Record Performance
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[500px]">
+                <DialogHeader>
+                  <DialogTitle>Record New Performance</DialogTitle>
+                </DialogHeader>
+                <PerformanceForm
+                  onSuccess={() => {
+                    setIsPerformanceDialogOpen(false);
+                    toast.success("Performance recorded!");
+                  }}
+                  athlete={selectedAthleteObj}
+                />
+              </DialogContent>
+            </Dialog>
+          )}
         </div>
       )}
     </div>

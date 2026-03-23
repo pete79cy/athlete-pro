@@ -6,6 +6,8 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
+export type ProfileRole = 'athlete' | 'coach' | 'admin' | 'parent';
+
 export type Database = {
   public: {
     Tables: {
@@ -13,7 +15,8 @@ export type Database = {
         Row: {
           id: string
           name: string
-          role: 'athlete' | 'coach' | 'admin'
+          role: ProfileRole
+          email: string | null
           sport: string
           age: number | null
           gender: 'male' | 'female' | 'other' | null
@@ -23,7 +26,8 @@ export type Database = {
         Insert: {
           id: string
           name?: string
-          role?: 'athlete' | 'coach' | 'admin'
+          role?: ProfileRole
+          email?: string | null
           sport?: string
           age?: number | null
           gender?: 'male' | 'female' | 'other' | null
@@ -32,7 +36,8 @@ export type Database = {
         }
         Update: {
           name?: string
-          role?: 'athlete' | 'coach' | 'admin'
+          role?: ProfileRole
+          email?: string | null
           sport?: string
           age?: number | null
           gender?: 'male' | 'female' | 'other' | null
@@ -99,6 +104,24 @@ export type Database = {
           unit?: string
           threshold?: number
           higher_is_better?: boolean
+        }
+      }
+      parent_children: {
+        Row: {
+          id: string
+          parent_id: string
+          athlete_id: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          parent_id: string
+          athlete_id: string
+          created_at?: string
+        }
+        Update: {
+          parent_id?: string
+          athlete_id?: string
         }
       }
     }

@@ -27,19 +27,21 @@ export const useAuth = () => useContext(AuthContext);
 // Map Supabase profile row → our User type
 const mapProfile = (
   supabaseUser: { id: string; email?: string },
-  profile: { name: string; role: 'athlete' | 'coach' | 'admin' } | null
+  profile: { name: string; role: 'athlete' | 'coach' | 'admin' | 'parent' } | null,
+  childIds: string[] = []
 ): User => ({
   id: supabaseUser.id,
   name: profile?.name ?? supabaseUser.email?.split('@')[0] ?? 'User',
   email: supabaseUser.email ?? '',
   role: profile?.role ?? 'athlete',
+  childIds: childIds.length > 0 ? childIds : undefined,
 });
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Fetch profile from DB and set user state
+  // Fetch profile from DB (+ child links if parent) and set user state
   const fetchAndSetUser = async (supabaseUser: { id: string; email?: string } | null) => {
     if (!supabaseUser) {
       setUser(null);
@@ -51,7 +53,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       .eq('id', supabaseUser.id)
       .single();
 
-    setUser(mapProfile(supabaseUser, profile));
+    let childIds: string[] = [];
+    if (profile?.role === 'parent') {
+      const { data: links } = await supabase
+        .from('parent_children')
+        .select('athlete_id')
+        .eq('parent_id', supabaseUser.id);
+      childIds = links?.map(l => l.athlete_id) ?? [];
+    }
+
+    setUser(mapProfile(supabaseUser, profile, childIds));
   };
 
   useEffect(() => {
@@ -96,6 +107,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       id: data.user.id,
       name,
       role,
+      email: data.user.email,
     });
 
     await fetchAndSetUser(data.user);

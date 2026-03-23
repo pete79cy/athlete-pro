@@ -85,7 +85,9 @@ const Navbar = () => {
                   <div className="flex flex-col gap-0.5">
                     <p className="text-sm font-medium">{user?.name}</p>
                     <p className="text-xs text-muted-foreground">{user?.email}</p>
-                    <p className="text-xs text-primary capitalize font-medium">{user?.role}</p>
+                    <p className="text-xs text-primary capitalize font-medium">
+                      {user?.role === 'parent' ? 'Parent / Guardian' : user?.role}
+                    </p>
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />

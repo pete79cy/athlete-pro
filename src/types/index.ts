@@ -1,4 +1,4 @@
-export type UserRole = 'athlete' | 'coach' | 'admin';
+export type UserRole = 'athlete' | 'coach' | 'admin' | 'parent';
 
 export interface User {
   id: string;
@@ -6,6 +6,8 @@ export interface User {
   email: string;
   role: UserRole;
   avatar?: string;
+  /** Populated only when role === 'parent': athlete user IDs this parent can view */
+  childIds?: string[];
 }
 
 export interface Athlete {

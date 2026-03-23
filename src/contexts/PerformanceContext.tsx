@@ -48,11 +48,26 @@ export const PerformanceProvider = ({ children }: { children: ReactNode }) => {
 
     setIsLoading(true);
 
+    // Parents fetch their children's performances; others fetch their own
+    const isParent = user.role === 'parent';
+    const childIds = user.childIds ?? [];
+
+    if (isParent && childIds.length === 0) {
+      // Parent with no linked children yet
+      setPerformances([]);
+      setIsLoading(false);
+      return;
+    }
+
     const fetchPerformances = async () => {
-      const { data, error } = await supabase
-        .from('performances')
-        .select('*')
-        .order('date', { ascending: false });
+      let query = supabase.from('performances').select('*').order('date', { ascending: false });
+
+      if (isParent) {
+        query = query.in('user_id', childIds);
+      }
+      // For athlete/coach/admin the RLS policies already scope the result correctly
+
+      const { data, error } = await query;
 
       if (error) {
         console.error('Error fetching performances:', error.message);
@@ -66,32 +81,34 @@ export const PerformanceProvider = ({ children }: { children: ReactNode }) => {
     fetchPerformances();
 
     // ── Realtime subscription: keep UI in sync across tabs/devices ──────────
-    const channel = supabase
-      .channel(`performances:${user.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'performances',
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload) => {
-          if (payload.eventType === 'INSERT') {
-            setPerformances(prev => [mapRow(payload.new as Parameters<typeof mapRow>[0]), ...prev]);
-          } else if (payload.eventType === 'DELETE') {
-            setPerformances(prev => prev.filter(p => p.id !== payload.old.id));
-          } else if (payload.eventType === 'UPDATE') {
-            setPerformances(prev =>
-              prev.map(p => p.id === payload.new.id ? mapRow(payload.new as Parameters<typeof mapRow>[0]) : p)
-            );
+    // For parents we subscribe per child; for others subscribe to own user_id
+    const subscribeIds = isParent ? childIds : [user.id];
+    const channels = subscribeIds.map(uid =>
+      supabase
+        .channel(`performances:${uid}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'performances', filter: `user_id=eq.${uid}` },
+          (payload) => {
+            if (payload.eventType === 'INSERT') {
+              setPerformances(prev => {
+                if (prev.find(p => p.id === payload.new.id)) return prev;
+                return [mapRow(payload.new as Parameters<typeof mapRow>[0]), ...prev];
+              });
+            } else if (payload.eventType === 'DELETE') {
+              setPerformances(prev => prev.filter(p => p.id !== payload.old.id));
+            } else if (payload.eventType === 'UPDATE') {
+              setPerformances(prev =>
+                prev.map(p => p.id === payload.new.id ? mapRow(payload.new as Parameters<typeof mapRow>[0]) : p)
+              );
+            }
           }
-        }
-      )
-      .subscribe();
+        )
+        .subscribe()
+    );
 
     return () => {
-      supabase.removeChannel(channel);
+      channels.forEach(ch => supabase.removeChannel(ch));
     };
   }, [user, isAuthenticated]);
 
